@@ -1,0 +1,26 @@
+name: 1 - Deploy Yulia Telegram notifications
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_ID }}
+      YULIA_TELEGRAM_BOT_TOKEN: ${{ secrets.YULIA_TELEGRAM_BOT_TOKEN }}
+      YULIA_NOTIFY_WEBHOOK_SECRET: ${{ secrets.YULIA_NOTIFY_WEBHOOK_SECRET }}
+      YULIA_SITE_BASE_URL: ${{ vars.SITE_BASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.79.0
+      - name: Deploy isolated function
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$PROJECT_REF" && test -n "$SUPABASE_ACCESS_TOKEN" && test -n "$YULIA_TELEGRAM_BOT_TOKEN" && test -n "$YULIA_NOTIFY_WEBHOOK_SECRET" && test -n "$YULIA_SITE_BASE_URL"
+          supabase secrets set --project-ref "$PROJECT_REF" YULIA_TELEGRAM_BOT_TOKEN="$YULIA_TELEGRAM_BOT_TOKEN" YULIA_NOTIFY_WEBHOOK_SECRET="$YULIA_NOTIFY_WEBHOOK_SECRET" YULIA_SITE_BASE_URL="$YULIA_SITE_BASE_URL"
+          supabase functions deploy notify-yulia --project-ref "$PROJECT_REF" --no-verify-jwt

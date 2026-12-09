@@ -199,6 +199,11 @@
 
   const studentId = safeText(student.id, 'student').toLowerCase().trim().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '') || 'student';
   const key = (section) => `english_space_${studentId}_${section}`;
+  if (studentId === 'julia') {
+    for (const section of ['homework','vocabulary','grammar']) {
+      try { const old = localStorage.getItem(`english_space_yulia_${section}`); if (old !== null && localStorage.getItem(key(section)) === null) localStorage.setItem(key(section), old); } catch (_) {}
+    }
+  }
   const tables = {
     homework: config.supabase?.tables?.homework || 'homework_progress',
     vocabulary: config.supabase?.tables?.vocabulary || 'vocabulary_progress',
@@ -210,23 +215,35 @@
     client: null,
     syncing: false,
     timers: {},
-    session: null,
-    hasSettings() {
-      return Boolean(config.features?.cloudSync && safeText(config.supabase?.url).trim() && safeText(config.supabase?.anonKey).trim() && window.supabase?.createClient);
+    isConfigured() {
+      return Boolean(
+        config.features?.cloudSync &&
+        safeText(config.supabase?.url).trim() &&
+        safeText(config.supabase?.anonKey).trim() &&
+        window.supabase?.createClient
+      );
     },
-    isConfigured() { return Boolean(this.hasSettings() && this.session?.access_token); },
     async init() {
-      if (!this.hasSettings()) return null;
+      if (!this.isConfigured()) return null;
       if (!this.client) {
-        this.client = window.supabase.createClient(config.supabase.url, config.supabase.anonKey, {
-          auth: { storageKey: 'english_space_yulia_auth', persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
-        });
-        const { data, error } = await this.client.auth.getSession();
-        if (error) throw error;
-        this.session = data.session?.user?.app_metadata?.student_id === studentId ? data.session : null;
-        this.client.auth.onAuthStateChange((_event, session) => {
-          this.session = session?.user?.app_metadata?.student_id === studentId ? session : null;
-        });
+        const emptyAuthStorage = {
+          getItem() { return null; },
+          setItem() {},
+          removeItem() {}
+        };
+
+        this.client = window.supabase.createClient(
+          config.supabase.url,
+          config.supabase.anonKey,
+          {
+            auth: {
+              persistSession: false,
+              autoRefreshToken: false,
+              detectSessionInUrl: false,
+              storage: emptyAuthStorage
+            }
+          }
+        );
       }
       return this.client;
     },
@@ -257,19 +274,20 @@
 
       const baseUrl = safeText(config.supabase?.url).replace(/\/+$/, '');
       const anonKey = safeText(config.supabase?.anonKey).trim();
-      const endpoint = `${baseUrl}/functions/v1/notify-yulia`;
+      const endpoint = `${baseUrl}/functions/v1/notify-telegram`;
       const response = await fetch(endpoint, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
           apikey: anonKey,
-          authorization: `Bearer ${CloudService.session.access_token}`
+          authorization: `Bearer ${anonKey}`
         },
         body: JSON.stringify({
           kind: 'homework_submit_report',
           studentId,
           lessonId,
-          lessonUrl: window.location.href
+          homeworkUrl: new URL(`lesson.html?id=${encodeURIComponent(lessonId)}`, window.location.href).href,
+          resultUrl: new URL(`lesson.html?id=${encodeURIComponent(lessonId)}`, window.location.href).href
         })
       });
 
@@ -398,8 +416,8 @@
               checkedAt: row.checked_at || row.updated_at
             };
           }
-          if (row.status === 'submitted') {
-            homework.submissions[row.lesson_id] = { savedAt: row.submitted_at || row.updated_at, status: 'cloud' };
+          if (row.status === 'submitted' || row.status === 'submitted_pending_report') {
+            homework.submissions[row.lesson_id] = { savedAt: row.submitted_at || row.updated_at, status: row.status === 'submitted' ? 'report-sent' : 'report-failed' };
             // A homework assignment is counted as complete after it is submitted,
             // even if some answers are incorrect.
             homework.completedIds.push(row.lesson_id);
@@ -495,7 +513,8 @@
             student_name: safeText(student.nameEn || student.nameRu),
             lesson_id: lessonId,
             lesson_title: [safeText(lesson.title, lessonId), safeText(lesson.subtitle)].filter(Boolean).join(' — '),
-            status: submission ? 'submitted' : 'checked',
+            status: submission ? 'submitted_pending_report' : 'draft',
+            report_status: submission ? 'pending' : 'not_sent',
             answers: result.answers && typeof result.answers === 'object' ? result.answers : {},
             score_correct: total > 0 ? correct : null,
             score_total: total > 0 ? total : null,
@@ -505,8 +524,14 @@
           };
         });
         if (rows.length) {
-          const { error } = await client.from(tables.homework).upsert(rows, { onConflict: 'student_id,lesson_id' });
-          if (error) throw error;
+          const { data: existingRows, error: readError } = await client.from(tables.homework).select('lesson_id,status').eq('student_id', studentId);
+          if (readError) throw readError;
+          const locked = new Set((existingRows || []).filter(row => row.status !== 'draft').map(row => row.lesson_id));
+          const writable = rows.filter(row => !locked.has(row.lesson_id));
+          if (writable.length) {
+            const { error } = await client.from(tables.homework).upsert(writable, { onConflict: 'student_id,lesson_id' });
+            if (error) throw error;
+          }
         }
       }
 
@@ -3044,7 +3069,7 @@
       ${linkedMaterials}
       ${roadmap}
       <div id="lesson-blocks">${renderedBlocks}</div>
-      <div class="card section lesson-actions"><div id="lesson-result" aria-live="polite"></div><div class="button-row"><button class="btn btn-primary" id="check-lesson" type="button">Check answers</button><button class="btn btn-secondary" id="submit-lesson" type="button" ${savedResult ? '' : 'disabled'}>Submit to teacher</button></div><p class="muted save-note">Your checked answers are saved on this device. Sign in to sync progress and send your homework to the teacher.</p></div>`;
+      <div class="card section lesson-actions"><div id="lesson-result" aria-live="polite"></div><div class="button-row"><button class="btn btn-primary" id="check-lesson" type="button">Check answers</button><button class="btn btn-secondary" id="submit-lesson" type="button" ${savedResult ? '' : 'disabled'}>Submit to teacher</button></div><p class="muted save-note">After checking, your answers are saved on this device and synced with Supabase.</p></div>`;
 
     wireWordOrderExercises(root);
     restoreLessonAnswers(root, blocks, progress.drafts?.[lesson.id] || savedResult?.answers);
@@ -3169,7 +3194,7 @@
         return;
       }
 
-      const submittedAt = new Date().toISOString();
+      const submittedAt = updatedProgress.submissions[lesson.id]?.savedAt || new Date().toISOString();
       updatedProgress.submissions[lesson.id] = {
         savedAt: submittedAt,
         status: CloudService.isConfigured() ? 'pending-cloud' : 'local'
@@ -3187,6 +3212,7 @@
           // Wait until the submitted row is really written before the report function reads it.
           await window.ProgressService.syncToCloud('homework');
           const report = await HomeworkReportService.send(lesson.id);
+          if (report?.skipped && report.reason !== 'already_sent') throw new Error(report.reason || 'Telegram report not confirmed');
           const latest = window.ProgressService.loadHomeworkProgress();
           latest.submissions[lesson.id] = {
             savedAt: submittedAt,
@@ -3195,7 +3221,7 @@
           window.ProgressService.saveHomeworkProgress(latest);
           showToast(report?.reason === 'not_configured' ? 'Homework saved in the cloud; Telegram is not configured.' : report?.skipped ? 'Homework report already sent.' : 'Homework submitted. Telegram accepted the report.');
         } else {
-          showToast('Homework saved on this device only. Sign in to send the report to your teacher.');
+          showToast('Homework saved on this device. Supabase is temporarily unavailable.');
         }
       } catch (error) {
         console.error('Homework submission/report error:', error);
@@ -3719,33 +3745,6 @@
     }
   }
 
-  function renderCloudAccess() {
-    const main = document.querySelector('main');
-    if (!main || !CloudService.hasSettings()) return;
-    const box = document.createElement('section');
-    box.className = 'card section cloud-access';
-    box.setAttribute('aria-label', 'Cloud account');
-    if (CloudService.isConfigured()) {
-      box.innerHTML = '<div class="button-row"><span class="muted">Cloud account connected</span><button class="btn btn-secondary" type="button">Sign out</button></div>';
-      box.querySelector('button').onclick = async () => { await CloudService.client.auth.signOut(); window.location.reload(); };
-    } else {
-      box.innerHTML = '<details><summary>Sign in to sync progress and submit homework</summary><form class="cloud-login"><label>Email <input class="text-field" name="email" type="email" autocomplete="username" required></label><label>Password <input class="text-field" name="password" type="password" autocomplete="current-password" required></label><button class="btn btn-primary" type="submit">Sign in</button><p role="status" class="muted"></p></form></details>';
-      const form = box.querySelector('form');
-      form.onsubmit = async (event) => {
-        event.preventDefault();
-        const button = form.querySelector('button'); button.disabled = true;
-        const message = form.querySelector('[role=status]');
-        try {
-          const { data, error } = await CloudService.client.auth.signInWithPassword({ email: form.email.value, password: form.password.value });
-          if (error) throw error;
-          if (data.user?.app_metadata?.student_id !== studentId) { await CloudService.client.auth.signOut(); throw new Error('This account is not assigned to Yulia’s English Space.'); }
-          window.location.reload();
-        } catch (error) { message.textContent = safeText(error?.message, 'Sign-in failed.'); button.disabled = false; }
-      };
-    }
-    main.prepend(box);
-  }
-
   async function init() {
     fillConfig();
     markNavigation();
@@ -3757,11 +3756,9 @@
       window.HOMEWORK_DATA = HOMEWORK_DATA;
     }
     await refreshCurrentView();
-    if (!CloudService.hasSettings()) return;
+    if (!CloudService.isConfigured()) return;
     try {
       await CloudService.init();
-      renderCloudAccess();
-      if (!CloudService.isConfigured()) return;
       await window.ProgressService.syncFromCloud();
       await refreshCurrentView();
     } catch (error) {

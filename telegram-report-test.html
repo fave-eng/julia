@@ -1,4 +1,11 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Тест отчёта Telegram · Yulia</title><style>
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Тест отчёта Telegram · English Space · Julia</title>
+  <style>
     :root{color-scheme:light;--bg:#f5f7fb;--card:#fff;--ink:#111827;--muted:#64748b;--line:#dbe3ef;--ok:#067647;--okbg:#ecfdf3;--bad:#b42318;--badbg:#fef3f2;--warn:#b54708;--warnbg:#fffaeb;--accent:#5b45e0;--dark:#101828}
     *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.45}
     .wrap{width:min(1040px,calc(100% - 28px));margin:36px auto 70px}.hero{padding:28px;border-radius:24px;background:linear-gradient(135deg,#4f46e5,#8b2cf5);color:white;box-shadow:0 18px 48px rgba(58,35,154,.18)}
@@ -10,4 +17,66 @@
     .kv{display:grid;grid-template-columns:minmax(150px,.7fr) 1.3fr;gap:8px 12px;padding:8px 0;border-bottom:1px solid #edf1f6;font-size:14px}.kv:last-child{border-bottom:0}.kv span:first-child{color:var(--muted)}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;overflow-wrap:anywhere}
     pre{margin:12px 0 0;padding:14px;background:#0b1220;color:#d0d5dd;border-radius:14px;white-space:pre-wrap;overflow:auto;font-size:12px;max-height:390px}.note{padding:12px 14px;border-radius:14px;background:#f8fafc;border:1px solid var(--line);font-size:13px;color:#475467}.test-result{margin-top:12px}
     @media(max-width:760px){.wrap{margin-top:18px}.grid{grid-template-columns:1fr}.card.wide{grid-column:auto}.kv{grid-template-columns:1fr}.hero{padding:22px}.btn{width:100%}}
-  </style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script><script src="config.js" defer></script><script src="diagnostics.js?v=yulia-2" defer></script></head><body><main class="wrap"><section class="hero"><span class="badge">English Space · Yulia · служебная страница</span><h1>Тест отчёта Telegram</h1><p>Проверка полного пути browser → Supabase → notify-yulia → Telegram. Используется отдельная временная запись, не настоящее ДЗ.</p></section><div class="toolbar"><a class="btn secondary" href="index.html">Home / вход</a><a class="btn secondary" href="diagnostics.html">Диагностика</a><a class="btn secondary" href="telegram-report-test.html">Тест Telegram</a><button class="btn" id="run-all">Проверить подключение</button><button class="btn secondary" id="copy-report">Скопировать отчёт</button></div><section class="grid"><article class="card wide"><h2>Состояние подключения</h2><div id="checks" aria-live="polite"></div><div id="main-summary" class="summary" role="status">Для облачных проверок сначала войдите на главной странице.</div></article><article class="card"><h2>Конфигурация</h2><div id="config-info"></div></article><article class="card"><h2>Telegram</h2><div id="telegram-info">Запустите проверку подключения.</div></article><article class="card wide"><h2>Тест отчёта</h2><p class="sub">Отправит одно реальное сообщение с маркировкой TEST в настроенную тему. Тестовый результат: 4/5 (80%).</p><label><input type="checkbox" id="confirm-send"> Подтверждаю отправку тестового сообщения</label><div class="toolbar"><button class="btn" id="send-test" disabled>Отправить тестовый отчёт</button></div></article><article class="card wide"><h2>Технический журнал</h2><pre id="log" aria-live="polite">Готово к проверке.</pre></article></section></main></body></html>
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="config.js?v=julia-3" defer></script>
+  <script src="diagnostics.js?v=julia-3" defer></script>
+</head>
+<body>
+  <main class="wrap">
+    <section class="hero">
+      <span class="badge">Служебная страница · не влияет на прогресс</span>
+      <h1>Тест отчёта Telegram</h1>
+      <p>Проверяет цепочку браузер → Supabase → Edge Function → Telegram для пространства Юлии. Здесь нет тестовых домашних работ; технические записи создаются только на время отдельной проверки и удаляются после неё.</p>
+    </section>
+
+    <div class="toolbar">
+      <button class="btn" id="run-all">Проверить всё</button>
+      <button class="btn secondary" id="copy-report">Скопировать отчёт</button>
+      <button class="btn secondary" id="reload-page">Перезагрузить страницу</button>
+    </div>
+
+    <section class="grid">
+      <article class="card wide">
+        <h2>Состояние подключения</h2>
+        <p class="sub">Проверки выполняются последовательно. Первая красная строка обычно показывает место поломки.</p>
+        <div id="checks"></div>
+        <div id="main-summary" class="summary">Нажми «Проверить всё».</div>
+      </article>
+
+      <article class="card">
+        <h2>Текущая конфигурация</h2>
+        <p class="sub">Данные берутся из опубликованного config.js.</p>
+        <div id="config-info"></div>
+      </article>
+
+      <article class="card">
+        <h2>Telegram</h2>
+        <p class="sub">Получатель и тема берутся из серверной настройки. Если отдельная тема не используется, thread_id будет NULL.</p>
+        <div id="telegram-info"></div>
+        <div class="note" style="margin-top:12px">Обычная проверка состояния не отправляет сообщений. Сообщение уходит только по отдельной кнопке ниже.</div>
+      </article>
+
+      <article class="card wide">
+        <h2>Тест записи Supabase</h2>
+        <p class="sub">Создаёт временную техническую запись, проверяет путь browser/RLS → checked → submitted → cleanup и затем удаляет тестовую строку. Настоящие домашние работы не изменяются.</p>
+        <button class="btn dark" id="test-db-write">Проверить запись homework_progress</button>
+        <div id="db-write-result" class="test-result"></div>
+      </article>
+
+      <article class="card wide">
+        <h2>Тестовый Telegram-отчёт</h2>
+        <p class="sub">Отправляет одно служебное сообщение в настроенный для Юлии chat/thread. Тестовое сообщение отправляется на английском языке в тему 3. Повторная отправка ограничена сервером примерно одним тестом в 30 секунд.</p>
+        <button class="btn dark" id="send-test-report">Отправить тестовый отчёт в Telegram</button>
+        <div id="send-result" class="test-result"></div>
+      </article>
+
+      <article class="card wide">
+        <h2>Последние данные диагностики</h2>
+        <p class="sub">Если что-то не работает, можно прислать скриншот этого блока или нажать «Скопировать отчёт».</p>
+        <pre id="raw-output">Проверка ещё не запускалась.</pre>
+      </article>
+    </section>
+  </main>
+</body>
+</html>
